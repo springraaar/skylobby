@@ -1,12 +1,13 @@
 # Changelog
 
-## [0.9.31017](https://github.com/springraaar/skylobby/releases/tag/0.9.31017) - 2026-11-XX
+## [0.9.31017](https://github.com/springraaar/skylobby/releases/tag/0.9.31017) - 2026-11-01
 
 - UI overhaul (PR by tomjn):
 . Changes to all skins/themes, normalized/simplified definitions and improved documentation (check theming.md)
 . New themes : HardHacker, Sakura and two variants of both Catppuccin and Brown
 . Removed minimap size selector (now resizes automatically to fit side panel width)
 . Removed redundant map selector from the single player menu
+(replaced main banner and did some fixes/tweaks to the PR code but further adjustments are likely required)
 - Engine crash log viewer shows "warning" lines as orange instead of red
 - Automatically try to reconnect to servers if connection drops
 - Fixed UI sometimes taking several seconds to update to match the selected theme on startup

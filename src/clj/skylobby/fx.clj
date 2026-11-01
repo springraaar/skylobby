@@ -126,9 +126,10 @@
 
 ;; ── Per-theme surface/colour ramps ───────────────────────────────
 ;; surface-0 = app background (deepest), surface-3 = raised/hover/selected.
+;; surface-1 is used on most buttons and inputs (notably excluding tab headers), so it needs to contrast with backgrounds using surface-0, surface-2 (card), row-odd and row-even
 (def black-ramp
-  {:surface-0 "rgb(18,18,18)"
-   :surface-1 "rgb(28,28,28)"
+  {:surface-0 "rgb(10,10,10)"
+   :surface-1 "rgb(22,22,22)"
    :surface-2 "rgb(46,46,46)"
    :surface-3 "rgb(54,54,54)"
    :border    "rgb(64,64,64)"
@@ -139,7 +140,7 @@
    :text-on-light "rgb(20,20,20)"
    :text-2    "rgb(150,150,150)"
    :row-odd   "rgb(30,30,30)"
-   :row-even  "rgb(20,20,20)"
+   :row-even  "rgb(18,18,18)"
    :thumb     "rgb(120,120,120)"
    :thumb-hover "rgb(155,155,155)"
    :tab-highlight "#ffd700"
@@ -147,8 +148,8 @@
    :icon "rgb(225,225,225)"})
 
 (def grey-ramp
-  {:surface-0 "rgb(60,60,60)"
-   :surface-1 "rgb(74,74,74)"
+  {:surface-0 "rgb(50,50,50)"
+   :surface-1 "rgb(70,70,70)"
    :surface-2 "rgb(90,90,90)"
    :surface-3 "rgb(104,104,104)"
    :border    "rgb(120,120,120)"
@@ -158,8 +159,8 @@
    :text-on-dark  "rgb(240,240,240)"
    :text-on-light "rgb(20,20,20)"
    :text-2    "rgb(200,200,200)"
-   :row-odd   "rgb(70,70,70)"
-   :row-even  "rgb(60,60,60)"
+   :row-odd   "rgb(60,60,60)"
+   :row-even  "rgb(40,40,40)"
    :thumb     "rgb(120,120,120)"
    :thumb-hover "rgb(150,150,150)"
    :tab-highlight "#ffd700"
