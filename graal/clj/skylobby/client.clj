@@ -131,7 +131,8 @@
 (defn connect
   [state-atom {:keys [client-data]}]
   (let [{:keys [client pipeline-atom ssl server-key ssl-upgraded]} client-data]
-    (if (or ssl ssl-upgraded)
+    ;TODO TLS disabled for BAR as quick fix to deal with change on late october 2026 (https://github.com/beyond-all-reason/teiserver/pull/1677)
+    (if (or (u/is-bar-server-url? (:server-url client-data)) (or ssl ssl-upgraded))
       (print-loop state-atom server-key client)
       (do
         (log/info "Starting TLS for" server-key)

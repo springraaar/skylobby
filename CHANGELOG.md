@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.9.31017](https://github.com/springraaar/skylobby/releases/tag/0.9.31017) - 2026-10-XX
+## [0.9.31017](https://github.com/springraaar/skylobby/releases/tag/0.9.31017) - 2026-11-XX
 
 - UI overhaul (PR by tomjn):
 . Changes to all skins/themes, normalized/simplified definitions and improved documentation (check theming.md)
@@ -13,6 +13,7 @@
 - Chat font size setting now applies to Console messages too
 - Automatically unsubscribe from chat channel if join attempt is denied by server to avoid recurring warning
 - Fixed fit and colored server response in the registration window
+- Skip TLS handshake when connecting to BAR server (compatibility with server change in late october 2026)
 
 ## [0.9.31016](https://github.com/springraaar/skylobby/releases/tag/0.9.31016) - 2026-06-30
 
