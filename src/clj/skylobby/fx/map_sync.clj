@@ -24,7 +24,8 @@
 (defn map-sync-pane-impl
   [{:fx/keys [context]
     :keys [battle-map index-only map-name spring-isolation-dir]}]
-  (let [copying (fx/sub-val context :copying)
+  (let [coilbox-hub-search-results (fx/sub-val context :coilbox-hub-search-results)
+        copying (fx/sub-val context :copying)
         file-cache (fx/sub-val context :file-cache)
         http-download (fx/sub-val context :http-download)
         springfiles-search-results (fx/sub-val context :springfiles-search-results)
@@ -177,6 +178,69 @@
                          :springname springname
                          :resource-type :spring-lobby/map
                          :spring-isolation-dir spring-isolation-dir})})}]))
+             (let [
+                   hub-download-tasks (->> (get tasks-by-type :spring-lobby/download-coilbox-hub)
+                                           (map :springname)
+                                           set)
+                   hub-search-tasks (->> (get tasks-by-type :spring-lobby/search-coilbox-hub)
+                                         (map :springname)
+                                         set)
+                   springname map-name
+                   hub-searched (contains? coilbox-hub-search-results springname)
+                   hub-search-result (get coilbox-hub-search-results springname)
+                   hub-error (:error hub-search-result)
+                   hub-url-set (set (map :url (:downloads hub-search-result)))
+                   dest-exists (some
+                                 (fn [{:keys [filename]}]
+                                   (let [dest (resource/resource-dest spring-isolation-dir {:resource-filename filename
+                                                                                            :resource-type :spring-lobby/map})]
+                                     (when (fs/file-exists? file-cache dest)
+                                       dest)))
+                                 (:downloads hub-search-result))
+                   hub-download (->> http-download
+                                     (filter (comp hub-url-set first))
+                                     (filter (comp :running second))
+                                     first
+                                     second)
+                   hub-in-progress (or hub-download
+                                       (some hub-url-set http-download-tasks)
+                                       (contains? hub-download-tasks map-name))
+                   hub-search-in-progress (contains? hub-search-tasks map-name)
+                   hub-next-download (resource/coilbox-hub-download hub-search-result http-download)]
+               (when springname
+                 [{:severity (if dest-exists -1 2)
+                   :text "coilbox hub"
+                   :human-text (cond
+                                 hub-in-progress (str "Downloading " (u/download-progress hub-download))
+                                 hub-search-in-progress "Searching Coilbox Hub..."
+                                 dest-exists (str "Downloaded " (fs/filename dest-exists))
+                                 hub-error "Coilbox Hub search failed, click to retry"
+                                 hub-next-download "Download from Coilbox Hub"
+                                 hub-searched (if hub-search-result
+                                                "Coilbox Hub downloads failed"
+                                                "Not found on Coilbox Hub")
+                                 :else "Search Coilbox Hub and download")
+                   :tooltip (cond
+                              dest-exists (str "Downloaded to " (fs/canonical-path dest-exists))
+                              hub-error (str "Error searching Coilbox Hub: " hub-error)
+                              hub-next-download (str "Download " (:url hub-next-download)))
+                   :in-progress (boolean (or hub-in-progress hub-search-in-progress))
+                   :action
+                   (when-not (or dest-exists hub-in-progress hub-search-in-progress)
+                     (cond
+                       hub-next-download
+                       {:event/type :spring-lobby/add-task
+                        :task
+                        {:spring-lobby/task-type :spring-lobby/download-coilbox-hub
+                         :search-result hub-search-result
+                         :springname springname
+                         :spring-isolation-dir spring-isolation-dir}}
+                       (or (not hub-searched) hub-error)
+                       {:event/type :spring-lobby/add-task
+                        :task
+                        {:spring-lobby/task-type :spring-lobby/search-coilbox-hub
+                         :springname springname
+                         :spring-isolation-dir spring-isolation-dir}}))}]))
              (let [
                    importable (fx/sub-ctx context sub/could-be-this-map-import map-name)
                    resource-file (:resource-file importable)

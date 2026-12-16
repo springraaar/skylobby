@@ -21,6 +21,7 @@
   #{
     :spring-lobby/download-and-extract
     :spring-lobby/download-springfiles
+    :spring-lobby/download-coilbox-hub
     :spring-lobby/extract-7z
     :spring-lobby/import
     :spring-lobby/http-downloadable})

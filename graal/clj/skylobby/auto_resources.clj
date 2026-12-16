@@ -35,7 +35,7 @@
 
 (defn auto-resources-tasks
   [{:keys [battle-changed engine-version map-name mod-name spring-root] :as resources}
-   {:keys [by-spring-root cooldowns current-tasks db downloadables-by-url file-cache http-download
+   {:keys [by-spring-root coilbox-hub-search-results cooldowns current-tasks db downloadables-by-url file-cache http-download
            importables-by-path rapid-by-spring-root
            springfiles-search-results spring-isolation-dir tasks-by-kind use-db-for-rapid] :as state}]
   (let [
@@ -146,6 +146,22 @@
         mod-springfiles-search-result (get springfiles-search-results mod-name)
         map-springfiles-url (http/springfiles-url map-springfiles-search-result)
         mod-springfiles-url (http/springfiles-url mod-springfiles-search-result)
+        ; Coilbox Hub is only tried once springfiles has no map, or its mirror is out of tries
+        map-springfiles-exhausted (and (contains? springfiles-search-results map-name)
+                                       (not search-springfiles-map-task)
+                                       (not download-springfiles-map-task)
+                                       (or (not map-springfiles-search-result)
+                                           (not ((fnil < 0) (:tries (get http-download map-springfiles-url)) resource/max-tries))))
+        search-coilbox-hub-map-task (->> all-tasks
+                                         (filter (comp #{:spring-lobby/search-coilbox-hub} :spring-lobby/task-type))
+                                         (filter (comp #{map-name} :springname))
+                                         first)
+        download-coilbox-hub-map-task (->> all-tasks
+                                           (filter (comp #{:spring-lobby/download-coilbox-hub} :spring-lobby/task-type))
+                                           (filter (comp #{map-name} :springname))
+                                           first)
+        map-coilbox-hub-search-result (get coilbox-hub-search-results map-name)
+        map-coilbox-hub-download (resource/coilbox-hub-download map-coilbox-hub-search-result http-download)
         download-source-tasks (->> all-tasks
                                    (filter (comp #{:spring-lobby/update-downloadables}))
                                    (map :download-source-name)
@@ -262,6 +278,31 @@
                       :resource-type :spring-lobby/map
                       :springname map-name
                       :search-result (get springfiles-search-results map-name)
+                      :spring-isolation-dir spring-root})
+                   (and map-name
+                        (not map-importable)
+                        (not map-downloadable)
+                        map-springfiles-exhausted
+                        (not (contains? coilbox-hub-search-results map-name))
+                        (not search-coilbox-hub-map-task))
+                   (do
+                     (log/info "Adding task to search Coilbox Hub for map" map-name)
+                     {:spring-lobby/task-type :spring-lobby/search-coilbox-hub
+                      :springname map-name
+                      :spring-isolation-dir spring-root})
+                   (and map-name
+                        (not map-importable)
+                        (not map-downloadable)
+                        map-springfiles-exhausted
+                        map-coilbox-hub-download
+                        (not search-coilbox-hub-map-task)
+                        (not download-coilbox-hub-map-task)
+                        (not (:spring-lobby/refresh-maps tasks-by-type)))
+                   (do
+                     (log/info "Adding task to download map" map-name "from Coilbox Hub")
+                     {:spring-lobby/task-type :spring-lobby/download-coilbox-hub
+                      :springname map-name
+                      :search-result map-coilbox-hub-search-result
                       :spring-isolation-dir spring-root})
                    (and map-name
                         (not (:spring-lobby/refresh-maps tasks-by-type))

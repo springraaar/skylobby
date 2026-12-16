@@ -170,3 +170,22 @@
          (resource/engine-details 
            [{:engine-version "1234"} {:engine-version "12345"} {}]
            "12345"))))
+
+(deftest coilbox-hub-download
+  (let [a {:url "https://a.example/m.sd7" :filename "m.sd7"}
+        b {:url "https://b.example/m.sd7" :filename "m.sd7"}
+        search-result {:downloads [a b]}]
+    (is (= nil
+           (resource/coilbox-hub-download nil {})))
+    (is (= nil
+           (resource/coilbox-hub-download {:error "timed out"} {})))
+    (is (= a
+           (resource/coilbox-hub-download search-result {})))
+    (is (= b
+           (resource/coilbox-hub-download search-result {(:url a) {:tries 1}})))
+    (is (= a
+           (resource/coilbox-hub-download search-result {(:url a) {:tries 1}
+                                                         (:url b) {:tries 1}})))
+    (is (= nil
+           (resource/coilbox-hub-download search-result {(:url a) {:tries resource/max-tries}
+                                                         (:url b) {:tries resource/max-tries}})))))
