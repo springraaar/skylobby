@@ -1230,6 +1230,30 @@
            :springname springname
            :spring-isolation-dir spring-isolation-dir}))
       (log/info "No mirror to download" springname "on springfiles")))
+  (defmethod task-handler :spring-lobby/search-coilbox-hub
+    [{:keys [download-if-found springname] :or {download-if-found true} :as e}]
+    (if-not (string/blank? springname)
+      (let [search-result (download/search-coilbox-hub e)]
+        (swap! state-atom assoc-in [:coilbox-hub-search-results springname] search-result)
+        (when (and (:downloads search-result) download-if-found)
+          (task/add-task! state-atom
+            (assoc e
+                   :spring-lobby/task-type :spring-lobby/download-coilbox-hub
+                   :search-result search-result)))
+        search-result)
+      (log/warn "No springname to search Coilbox Hub" e)))
+  (defmethod task-handler :spring-lobby/download-coilbox-hub
+    [{:keys [search-result springname spring-isolation-dir]}]
+    (if-let [{:keys [url filename sha256]} (resource/coilbox-hub-download search-result (:http-download @state-atom))]
+      (task/add-task! state-atom
+        {:spring-lobby/task-type :spring-lobby/http-downloadable
+         :downloadable (cond-> {:download-url url
+                                :resource-filename filename
+                                :resource-type :spring-lobby/map}
+                         sha256 (assoc :sha256 sha256))
+         :springname springname
+         :spring-isolation-dir spring-isolation-dir})
+      (log/info "No Coilbox Hub download left to try for" springname)))
   (defmethod task-handler :spring-lobby/http-downloadable
     [task]
     @(download/download-http-resource state-atom task))

@@ -12,6 +12,19 @@
 
 (def max-tries 5)
 
+
+(defn coilbox-hub-download
+  "The Coilbox Hub download to try next for a map: the one tried least so far, in the hub's order,
+  so a dead host falls through to the next. Nil once every download has used up its tries."
+  [search-result http-download]
+  (->> (:downloads search-result)
+       (map (fn [{:keys [url] :as download}]
+              [(or (:tries (get http-download url)) 0) download]))
+       (filter (comp #(< % max-tries) first))
+       (sort-by first)
+       first
+       second))
+
 (def resource-types
   [:spring-lobby/engine :spring-lobby/map :spring-lobby/mod :spring-lobby/sdp])
 

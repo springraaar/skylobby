@@ -1,13 +1,16 @@
 (ns skylobby.download
   (:require
     [clj-http.client :as clj-http]
+    [clojure.java.io :as io]
     [clojure.string :as string]
     [skylobby.fs :as fs]
     [skylobby.http :as http]
     [skylobby.resource :as resource]
     [skylobby.task :as task]
     [skylobby.util :as u]
-    [taoensso.timbre :as log]))
+    [taoensso.timbre :as log])
+  (:import
+    (java.security MessageDigest)))
 
 
 (set! *warn-on-reflection* true)
@@ -85,6 +88,59 @@
       {:filename (:filename result)
        :mirrors mirrors})))
 
+
+(def coilbox-hub-url "https://hub.coilbox.org")
+
+(defn- safe-map-filename? [filename]
+  (and (string? filename)
+       (http/spring-resource? filename)
+       (not (re-find #"[/\\]" filename))
+       (not (string/starts-with? filename "."))))
+
+(defn search-coilbox-hub
+  "Ask the Coilbox hub where to download the given map. Returns {:downloads [...]} with the hub's direct
+  download URLs, best first, nil if the hub has none, or {:error message} if the hub could not be asked."
+  [{:keys [springname]}]
+  (log/info "Searching Coilbox Hub for" springname)
+  (try
+    (let [{:keys [results version]} (:body (clj-http/post (str coilbox-hub-url "/api/v1/maps/lookup")
+                                             {:form-params {:names [springname]}
+                                              :content-type :json
+                                              :as :json
+                                              :conn-timeout 10000
+                                              :socket-timeout 10000}))]
+      (if (not= 1 version)
+        {:error (str "Unsupported Coilbox Hub map lookup version " version)}
+        (when-let [downloads (->> results
+                                  first
+                                  :map
+                                  :downloads
+                                  (filter (comp #{"url"} :kind))
+                                  (filter (comp #(string/starts-with? % "https://") str :value))
+                                  (filter (comp safe-map-filename? :filename))
+                                  (map (fn [{:keys [value filename sha256]}]
+                                         (cond-> {:url value
+                                                  :filename filename}
+                                           (and (string? sha256) (re-matches #"[0-9a-f]{64}" sha256))
+                                           (assoc :sha256 sha256))))
+                                  seq)]
+          (log/info "Found" (count downloads) "downloads for" springname "on Coilbox Hub")
+          {:downloads (vec downloads)})))
+    (catch Exception e
+      (log/error e "Error searching Coilbox Hub for" springname)
+      {:error (.getMessage e)})))
+
+(defn file-sha256 [file]
+  (let [digest (MessageDigest/getInstance "SHA-256")
+        buffer (byte-array (* 64 1024))]
+    (with-open [^java.io.InputStream input (io/input-stream file)]
+      (loop []
+        (let [size (.read input buffer)]
+          (when (pos? size)
+            (.update digest buffer 0 size)
+            (recur)))))
+    (format "%064x" (BigInteger. 1 (.digest digest)))))
+
 (defn download-http-resource
   [state-atom {:keys [dest downloadable spring-isolation-dir]}]
   (log/info "Request to download" downloadable)
@@ -95,8 +151,16 @@
             temp-dest (fs/download-file (str (hash (str url)) "-" (fs/filename dest)))]
         (log/info "Downloading to temp file" temp-dest "then moving to" dest)
         (http/download-file state-atom url temp-dest)
-        (log/info "Moving temp download file" temp-dest "into place at" dest)
-        (fs/move temp-dest dest))
+        (let [expected (:sha256 downloadable)
+              actual (when (and expected (fs/exists? temp-dest))
+                       (file-sha256 temp-dest))]
+          (if (and actual (not= expected actual))
+            (do
+              (log/error "Discarding download of" url "because its sha256" actual "does not match" expected)
+              (io/delete-file temp-dest true))
+            (do
+              (log/info "Moving temp download file" temp-dest "into place at" dest)
+              (fs/move temp-dest dest)))))
       (case (:resource-type downloadable)
         :spring-lobby/map
         (task/add-task! state-atom
