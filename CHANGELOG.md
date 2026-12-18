@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.31018](https://github.com/springraaar/skylobby/releases/tag/0.9.31018) - 2026-12-18
+
+- Support downloading maps from Coilbox Hub if they're missing from the other sources (PR by tomjn)
+
 ## [0.9.31017](https://github.com/springraaar/skylobby/releases/tag/0.9.31017) - 2026-11-01
 
 - UI overhaul (PR by tomjn):
